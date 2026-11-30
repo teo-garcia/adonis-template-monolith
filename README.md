@@ -60,6 +60,10 @@ The app starts on `http://localhost:3333` and the sample API lives under
 
 ---
 
+Run `make help` to list the available shortcuts for the pnpm scripts.
+
+---
+
 ## Scripts
 
 | Command                | Description                            |
