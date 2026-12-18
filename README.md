@@ -131,22 +131,42 @@ container entrypoint) so instrumentation can patch imported modules.
 
 ## Environment Variables
 
-| Variable          | Description                           | Default                 |
-| ----------------- | ------------------------------------- | ----------------------- |
-| `HOST`            | HTTP host                             | `localhost`             |
-| `PORT`            | Application port                      | `3333`                  |
-| `HTTP_PORT`       | Nginx host port in production compose | `8080`                  |
-| `APP_KEY`         | App encryption key                    | Required                |
-| `API_PREFIX`      | Versioned API route prefix            | `/api/v1`               |
-| `DB_HOST`         | PostgreSQL host                       | `localhost`             |
-| `DB_PORT`         | PostgreSQL port                       | `5432`                  |
-| `DB_DATABASE`     | PostgreSQL database                   | `adonis_monolith`       |
-| `REDIS_HOST`      | Redis host                            | `localhost`             |
-| `REDIS_PORT`      | Redis port                            | `6379`                  |
-| `CORS_ORIGIN`     | Allowed frontend origin               | `http://localhost:3000` |
-| `METRICS_ENABLED` | Enable the metrics endpoint           | `true`                  |
+| Variable           | Description                           | Default                 |
+| ------------------ | ------------------------------------- | ----------------------- |
+| `HOST`             | HTTP host                             | `localhost`             |
+| `PORT`             | Application port                      | `3333`                  |
+| `HTTP_PORT`        | Nginx host port in production compose | `8080`                  |
+| `APP_KEY`          | App encryption key                    | Required                |
+| `API_PREFIX`       | Versioned API route prefix            | `/api/v1`               |
+| `DB_HOST`          | PostgreSQL host                       | `localhost`             |
+| `DB_PORT`          | PostgreSQL port                       | `5432`                  |
+| `DB_DATABASE`      | PostgreSQL database                   | `adonis_monolith`       |
+| `REDIS_HOST`       | Redis host                            | `localhost`             |
+| `REDIS_PORT`       | Redis port                            | `6379`                  |
+| `CORS_ORIGIN`      | Allowed frontend origin               | `http://localhost:3000` |
+| `METRICS_ENABLED`  | Enable the metrics endpoint           | `true`                  |
+| `TRUST_PROXY_HOPS` | Trusted proxies in front of the app   | `0`                     |
 
 See `.env.example` and `.env.test.example` for the full set.
+
+### Rate Limiting and Proxies
+
+Requests are limited per client address (`THROTTLE_LIMIT` per `THROTTLE_TTL`
+seconds) and answer `429` with `Retry-After` and `X-RateLimit-*` headers.
+`TRUST_PROXY_HOPS` is the only control for `X-Forwarded-For`: `0` keys on the
+socket peer and ignores the header; `N` uses the Nth entry from the right (`1`
+is the entry the bundled nginx appended). Production compose sets it to `1`.
+
+### Errors and Outages
+
+Every error uses the error envelope: `422` for invalid input (including unknown
+fields), `400` for malformed JSON, `404` for unknown routes and task ids. Task
+`PATCH` leaves omitted fields unchanged and `"description": null` clears it.
+Unexpected errors answer a generic `500`; details go to the logs only.
+
+When Redis is down, rate limiting is skipped (with a logged warning) and the API
+keeps working; `/health/ready` answers `503`. When PostgreSQL is down, readiness
+and requests fail within seconds, and both recover by themselves.
 
 ### Environment Promotion
 

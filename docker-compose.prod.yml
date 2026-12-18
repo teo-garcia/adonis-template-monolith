@@ -34,6 +34,7 @@ services:
       CORS_ENABLED: ${CORS_ENABLED:-true}
       CORS_ORIGIN: ${CORS_ORIGIN:?Set CORS_ORIGIN to the deployed frontend origin}
       METRICS_ENABLED: ${METRICS_ENABLED:-true}
+      TRUST_PROXY_HOPS: 1
     ports: !reset []
     volumes: !reset []
 

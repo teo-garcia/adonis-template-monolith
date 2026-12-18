@@ -16,6 +16,8 @@ const databaseConfig = defineConfig({
         password: env.get('DB_PASSWORD'),
         database: env.get('DB_DATABASE'),
       },
+      // Give up on an unreachable database after 3 seconds, not the default 60.
+      pool: { acquireTimeoutMillis: 3000, createTimeoutMillis: 3000 },
       migrations: {
         naturalSort: true,
         paths: ['database/migrations'],

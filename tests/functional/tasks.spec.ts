@@ -211,11 +211,77 @@ test.group('Tasks endpoints', (group) => {
     assertErrorEnvelope(response.body(), 404, 'GET')
   })
 
-  test('rejects partially numeric task ids', async ({ client }) => {
-    const response = await client.get(`${API_PREFIX}/tasks/123abc`)
+  test('returns 404 for malformed task ids', async ({ client }) => {
+    for (const id of ['123abc', '0', '99999999999']) {
+      const response = await client.get(`${API_PREFIX}/tasks/${id}`)
 
-    response.assertStatus(422)
-    assertErrorEnvelope(response.body(), 422, 'GET')
+      response.assertStatus(404)
+      assertErrorEnvelope(response.body(), 404, 'GET')
+    }
+  })
+
+  test('rejects unknown fields and null characters', async ({ client }) => {
+    for (const payload of [
+      { title: 'a', unexpected: true },
+      { title: 'a\u0000b' },
+      { title: 'a', priority: 1.5 },
+    ]) {
+      const response = await client.post(`${API_PREFIX}/tasks`).json(payload)
+
+      response.assertStatus(422)
+      assertErrorEnvelope(response.body(), 422, 'POST')
+    }
+  })
+
+  test('clears a description with null and keeps omitted fields', async ({
+    client,
+  }) => {
+    const created = await client
+      .post(`${API_PREFIX}/tasks`)
+      .json({ title: 'Keep', description: 'text', priority: 4 })
+    const id = created.body().data.id
+
+    const renamed = await client
+      .patch(`${API_PREFIX}/tasks/${id}`)
+      .json({ title: 'Kept' })
+    renamed.assertStatus(200)
+    if (renamed.body().data.description !== 'text') {
+      throw new Error('Expected omitted fields to stay unchanged')
+    }
+
+    const cleared = await client
+      .patch(`${API_PREFIX}/tasks/${id}`)
+      .json({ description: null })
+    cleared.assertStatus(200)
+    if (cleared.body().data.description !== null) {
+      throw new Error('Expected description null to clear the value')
+    }
+  })
+
+  test('answers malformed JSON with the error envelope', async ({ client }) => {
+    const response = await client.post(`${API_PREFIX}/tasks`).json('{"title":')
+
+    response.assertStatus(400)
+    assertErrorEnvelope(response.body(), 400, 'POST')
+  })
+
+  test('replaces an unsafe x-request-id', async ({ client }) => {
+    const response = await client
+      .get(`${API_PREFIX}/tasks`)
+      .header('x-request-id', 'bad id <script>')
+
+    if (!/^[\w.-]{1,128}$/.test(response.header('x-request-id') ?? '')) {
+      throw new Error('Expected an unsafe x-request-id to be replaced')
+    }
+  })
+
+  test('sets a content security policy', async ({ client }) => {
+    const response = await client.get(`${API_PREFIX}/tasks`)
+
+    response.assertHeader(
+      'content-security-policy',
+      "default-src 'none'; frame-ancestors 'none'"
+    )
   })
 
   test('rejects partially numeric priority filters', async ({ client }) => {
