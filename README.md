@@ -7,7 +7,7 @@ checks, metrics, and a sample tasks module**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Node](https://img.shields.io/badge/Node-24+-339933?logo=node.js&logoColor=white)](https://nodejs.org)
-[![pnpm](https://img.shields.io/badge/pnpm-10+-F69220?logo=pnpm&logoColor=white)](https://pnpm.io)
+[![pnpm](https://img.shields.io/badge/pnpm-11+-F69220?logo=pnpm&logoColor=white)](https://pnpm.io)
 [![AdonisJS](https://img.shields.io/badge/AdonisJS-7-5A45FF)](https://adonisjs.com)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-18+-4169E1?logo=postgresql&logoColor=white)](https://postgresql.org)
 
@@ -22,7 +22,7 @@ ecosystem
 
 | Category          | Technologies                                                         |
 | ----------------- | -------------------------------------------------------------------- |
-| **Framework**     | AdonisJS 6 with TypeScript-first bootstrapping                       |
+| **Framework**     | AdonisJS 7 with TypeScript-first bootstrapping                       |
 | **Database**      | Lucid ORM with PostgreSQL migrations                                 |
 | **Cache**         | Redis connectivity and readiness checks                              |
 | **Observability** | Health endpoints, lightweight Prometheus metrics, structured logging |
@@ -36,7 +36,7 @@ ecosystem
 ## Requirements
 
 - Node.js 24+
-- pnpm 10+
+- pnpm 11+
 - Docker and Docker Compose
 - PostgreSQL
 - Redis
