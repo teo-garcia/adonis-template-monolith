@@ -26,6 +26,17 @@ const errorBody = (
   meta: requestIdMeta(ctx),
 })
 
+const httpStatus = (error: unknown) => {
+  const status =
+    typeof error === 'object' && error !== null && 'status' in error
+      ? error.status
+      : undefined
+
+  return typeof status === 'number' && status >= 400 && status < 500
+    ? status
+    : 500
+}
+
 export default class Handler extends ExceptionHandler {
   protected debug = !app.inProduction
 
@@ -48,14 +59,22 @@ export default class Handler extends ExceptionHandler {
         )
     }
 
-    if (error instanceof Exception) {
+    const status = httpStatus(error)
+
+    // Client errors (malformed JSON, oversized bodies, unknown routes, ...)
+    // keep their own status and message. Everything else is an unexpected
+    // failure: the detail goes to the logs, never to the response.
+    if (status < 500 && error instanceof Error) {
+      const code = error instanceof Exception ? error.code : undefined
       return ctx.response
-        .status(error.status)
-        .send(
-          errorBody(ctx, error.status, error.message, error.code ?? error.name)
-        )
+        .status(status)
+        .send(errorBody(ctx, status, error.message, code ?? error.name))
     }
 
-    return super.handle(error, ctx)
+    return ctx.response
+      .status(status)
+      .send(
+        errorBody(ctx, status, 'Internal server error', 'InternalServerError')
+      )
   }
 }

@@ -1,10 +1,12 @@
 import { Exception } from '@adonisjs/core/exceptions'
 import type { HttpContext } from '@adonisjs/core/http'
+import { errors as vineErrors } from '@vinejs/vine'
 
 import { TASK_STATUSES, type TaskStatus } from '#models/task'
 import tasksService from '#services/tasks_service'
 import {
   createTaskValidator,
+  unknownTaskFields,
   updateTaskValidator,
 } from '#validators/task_validators'
 
@@ -16,17 +18,34 @@ const parseInteger = (value: unknown) => {
   return Number.parseInt(value, 10)
 }
 
+const MAX_TASK_ID = 2147483647
+
+// Ids are database integers, so anything else cannot name an existing task.
 const parseTaskId = (value: string) => {
   const parsed = parseInteger(value)
 
-  if (!Number.isInteger(parsed) || parsed < 1) {
-    throw new Exception('Task id must be a positive integer', {
-      code: 'E_INVALID_TASK_ID',
-      status: 422,
+  if (!Number.isInteger(parsed) || parsed < 1 || parsed > MAX_TASK_ID) {
+    throw new Exception('Task not found', {
+      code: 'E_TASK_NOT_FOUND',
+      status: 404,
     })
   }
 
   return parsed
+}
+
+const rejectUnknownFields = (request: HttpContext['request']) => {
+  const unknown = unknownTaskFields(request.body())
+
+  if (unknown.length > 0) {
+    throw new vineErrors.E_VALIDATION_ERROR(
+      unknown.map((field) => ({
+        field,
+        message: `The ${field} field is not allowed`,
+        rule: 'unknownField',
+      }))
+    )
+  }
 }
 
 const parsePriority = (value: unknown) => {
@@ -134,6 +153,7 @@ export default class TasksController {
    * @responseBody 422 - Validation failed
    */
   async store({ request, response }: HttpContext) {
+    rejectUnknownFields(request)
     const payload = await request.validateUsing(createTaskValidator)
     const task = await tasksService.create(payload)
 
@@ -146,7 +166,6 @@ export default class TasksController {
    * @paramPath id - Task id - @type(number) @required
    * @responseBody 200 - <Task>
    * @responseBody 404 - Task not found
-   * @responseBody 422 - Invalid task id
    */
   async show({ params }: HttpContext) {
     return tasksService.getOrFail(parseTaskId(params.id))
@@ -162,8 +181,10 @@ export default class TasksController {
    * @responseBody 422 - Validation failed
    */
   async update({ params, request }: HttpContext) {
+    const id = parseTaskId(params.id)
+    rejectUnknownFields(request)
     const payload = await request.validateUsing(updateTaskValidator)
-    return tasksService.update(parseTaskId(params.id), payload)
+    return tasksService.update(id, payload)
   }
 
   /**
@@ -172,7 +193,6 @@ export default class TasksController {
    * @paramPath id - Task id - @type(number) @required
    * @responseBody 204 - Task deleted
    * @responseBody 404 - Task not found
-   * @responseBody 422 - Invalid task id
    */
   async destroy({ params, response }: HttpContext) {
     await tasksService.delete(parseTaskId(params.id))

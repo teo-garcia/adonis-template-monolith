@@ -1,8 +1,11 @@
 import type { HttpContext } from '@adonisjs/core/http'
 import type { NextFn } from '@adonisjs/core/types/http'
+import { errors as limiterErrors } from '@adonisjs/limiter'
 import limiter from '@adonisjs/limiter/services/main'
 
 import { throttleConfig } from '#config/limiter'
+import { resolveClientAddress } from '#services/client_address'
+import env from '#start/env'
 
 /**
  * Paths exempt from rate limiting. Kept in sync with the Nest template's
@@ -32,11 +35,22 @@ export default class ThrottleMiddleware {
       requests: throttleConfig.requests,
     })
 
-    const key = `ip_${ctx.request.ip()}`
-    const response = await requestLimiter.consume(key).catch(() => undefined)
+    const key = `ip_${resolveClientAddress(
+      ctx.request.request.socket.remoteAddress,
+      ctx.request.header('x-forwarded-for'),
+      env.get('TRUST_PROXY_HOPS')
+    )}`
+    let response
+    try {
+      response = await requestLimiter.consume(key)
+    } catch (error) {
+      if (!(error instanceof limiterErrors.E_TOO_MANY_REQUESTS)) {
+        // Redis is unreachable: fail open so the API keeps working.
+        ctx.logger.warn({ err: error }, 'Rate limiter unavailable')
+        return next()
+      }
 
-    if (!response) {
-      const availableIn = await requestLimiter.availableIn(key)
+      const availableIn = Math.max(1, Math.ceil(error.response.availableIn))
       const resetAt = Math.ceil(Date.now() / 1000) + availableIn
 
       ctx.response.header('Retry-After', String(availableIn))

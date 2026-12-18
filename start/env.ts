@@ -11,6 +11,16 @@
 
 import { Env } from '@adonisjs/core/env'
 
+const trustProxyHops = (name: string, value?: string) => {
+  const hops = value === undefined || value === '' ? 0 : Number(value)
+
+  if (!Number.isInteger(hops) || hops < 0) {
+    throw new Error(`${name} must be a non-negative integer`)
+  }
+
+  return hops
+}
+
 export default await Env.create(new URL('../', import.meta.url), {
   NODE_ENV: Env.schema.enum(['development', 'production', 'test'] as const),
   HOST: Env.schema.string({ format: 'host' }),
@@ -44,6 +54,7 @@ export default await Env.create(new URL('../', import.meta.url), {
   METRICS_ENABLED: Env.schema.boolean(),
   THROTTLE_TTL: Env.schema.number(),
   THROTTLE_LIMIT: Env.schema.number(),
+  TRUST_PROXY_HOPS: trustProxyHops,
   OTEL_ENABLED: Env.schema.boolean.optional(),
   OTEL_SERVICE_NAME: Env.schema.string.optional(),
   OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: Env.schema.string.optional(),
