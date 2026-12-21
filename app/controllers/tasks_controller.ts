@@ -2,6 +2,7 @@ import { Exception } from '@adonisjs/core/exceptions'
 import type { HttpContext } from '@adonisjs/core/http'
 import { errors as vineErrors } from '@vinejs/vine'
 
+import { validationFailure } from '#exceptions/validation_failure'
 import { TASK_STATUSES, type TaskStatus } from '#models/task'
 import tasksService from '#services/tasks_service'
 import {
@@ -18,23 +19,27 @@ const parseInteger = (value: unknown) => {
   return Number.parseInt(value, 10)
 }
 
-const MAX_TASK_ID = 2147483647
+const UUID = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i
 
-// Ids are database integers, so anything else cannot name an existing task.
+// Ids are UUIDs, so anything else cannot name an existing task.
 const parseTaskId = (value: string) => {
-  const parsed = parseInteger(value)
-
-  if (!Number.isInteger(parsed) || parsed < 1 || parsed > MAX_TASK_ID) {
+  if (!UUID.test(value)) {
     throw new Exception('Task not found', {
       code: 'E_TASK_NOT_FOUND',
       status: 404,
     })
   }
 
-  return parsed
+  return value.toLowerCase()
 }
 
 const rejectUnknownFields = (request: HttpContext['request']) => {
+  const body = request.body() as unknown
+
+  if (typeof body !== 'object' || body === null || Array.isArray(body)) {
+    throw validationFailure('body', 'Request body must be a JSON object')
+  }
+
   const unknown = unknownTaskFields(request.body())
 
   if (unknown.length > 0) {
@@ -57,10 +62,10 @@ const parsePriority = (value: unknown) => {
   const parsed = parseInteger(raw)
 
   if (!Number.isInteger(parsed) || parsed < 0 || parsed > 10) {
-    throw new Exception('Priority filter must be an integer between 0 and 10', {
-      code: 'E_INVALID_PRIORITY',
-      status: 422,
-    })
+    throw validationFailure(
+      'priority',
+      'Priority filter must be an integer between 0 and 10'
+    )
   }
 
   return parsed
@@ -86,10 +91,10 @@ const parsePositiveInteger = (
   ) {
     const upperBound =
       max === undefined ? '' : ` and less than or equal to ${max}`
-    throw new Exception(`${field} must be a positive integer${upperBound}`, {
-      code: `E_INVALID_${field.toUpperCase()}`,
-      status: 422,
-    })
+    throw validationFailure(
+      field,
+      `${field} must be a positive integer${upperBound}`
+    )
   }
 
   return parsed
@@ -103,12 +108,9 @@ const parseStatus = (value: unknown): TaskStatus | undefined => {
   const raw = Array.isArray(value) ? value.at(0) : value
 
   if (typeof raw !== 'string' || !TASK_STATUSES.includes(raw as TaskStatus)) {
-    throw new Exception(
-      `Status filter must be one of: ${TASK_STATUSES.join(', ')}`,
-      {
-        code: 'E_INVALID_STATUS',
-        status: 422,
-      }
+    throw validationFailure(
+      'status',
+      `Status filter must be one of: ${TASK_STATUSES.join(', ')}`
     )
   }
 
@@ -163,7 +165,7 @@ export default class TasksController {
   /**
    * @show
    * @summary Read one task
-   * @paramPath id - Task id - @type(number) @required
+   * @paramPath id - Task id - @type(string) @required
    * @responseBody 200 - <Task>
    * @responseBody 404 - Task not found
    */
@@ -174,7 +176,7 @@ export default class TasksController {
   /**
    * @update
    * @summary Update a task
-   * @paramPath id - Task id - @type(number) @required
+   * @paramPath id - Task id - @type(string) @required
    * @requestBody <updateTaskValidator>
    * @responseBody 200 - <Task>
    * @responseBody 404 - Task not found
@@ -184,13 +186,18 @@ export default class TasksController {
     const id = parseTaskId(params.id)
     rejectUnknownFields(request)
     const payload = await request.validateUsing(updateTaskValidator)
+    // VineJS treats a blank or null optional field as absent, which would
+    // silently skip a title that cannot be cleared.
+    if ('title' in request.body() && payload.title === undefined) {
+      throw validationFailure('title', 'The title field must not be blank')
+    }
     return tasksService.update(id, payload)
   }
 
   /**
    * @destroy
    * @summary Delete a task
-   * @paramPath id - Task id - @type(number) @required
+   * @paramPath id - Task id - @type(string) @required
    * @responseBody 204 - Task deleted
    * @responseBody 404 - Task not found
    */

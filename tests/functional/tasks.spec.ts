@@ -4,6 +4,33 @@ import { test } from '@japa/runner'
 
 const API_PREFIX = '/api/v1'
 
+const UUID = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/
+
+// Every 422 maps each failing field to its messages.
+const assertValidationFields = (
+  payload: Record<string, unknown>,
+  fields: string[]
+) => {
+  if (payload.error !== 'ValidationError') {
+    throw new Error('Expected error ValidationError')
+  }
+  const errors = payload.errors as Record<string, unknown>
+  if (JSON.stringify(Object.keys(errors).sort()) !== JSON.stringify(fields)) {
+    throw new Error(
+      `Expected errors for ${fields.join()}, got ${JSON.stringify(errors)}`
+    )
+  }
+  for (const messages of Object.values(errors)) {
+    if (
+      !Array.isArray(messages) ||
+      messages.length === 0 ||
+      !messages.every((message) => typeof message === 'string' && message)
+    ) {
+      throw new Error('Expected each field to list string messages')
+    }
+  }
+}
+
 const assertErrorEnvelope = (
   payload: Record<string, unknown>,
   statusCode: number,
@@ -99,8 +126,11 @@ test.group('Tasks endpoints', (group) => {
       priority: 1,
     })
 
-    const task = await db.from('tasks').orderBy('id', 'desc').first()
+    const task = await db.from('tasks').orderBy('created_at', 'desc').first()
     const taskId = task?.id
+    if (typeof taskId !== 'string' || !UUID.test(taskId)) {
+      throw new Error('Expected a UUID task id')
+    }
 
     const getResponse = await client.get(`${API_PREFIX}/tasks/${taskId}`)
     getResponse.assertStatus(200)
@@ -202,17 +232,20 @@ test.group('Tasks endpoints', (group) => {
 
     response.assertStatus(422)
     assertErrorEnvelope(response.body(), 422, 'POST')
+    assertValidationFields(response.body(), ['priority', 'title'])
   })
 
   test('returns 404 for a missing task id', async ({ client }) => {
-    const response = await client.get(`${API_PREFIX}/tasks/999999`)
+    const response = await client.get(
+      `${API_PREFIX}/tasks/00000000-0000-4000-8000-000000000000`
+    )
 
     response.assertStatus(404)
     assertErrorEnvelope(response.body(), 404, 'GET')
   })
 
   test('returns 404 for malformed task ids', async ({ client }) => {
-    for (const id of ['123abc', '0', '99999999999']) {
+    for (const id of ['123abc', '0', '1', 'not-an-id']) {
       const response = await client.get(`${API_PREFIX}/tasks/${id}`)
 
       response.assertStatus(404)
@@ -221,15 +254,17 @@ test.group('Tasks endpoints', (group) => {
   })
 
   test('rejects unknown fields and null characters', async ({ client }) => {
-    for (const payload of [
-      { title: 'a', unexpected: true },
-      { title: 'a\u0000b' },
-      { title: 'a', priority: 1.5 },
-    ]) {
+    for (const [payload, field] of [
+      [{ title: 'a', unexpected: true }, 'unexpected'],
+      [{ title: 'a\u0000b' }, 'title'],
+      [{ title: 'a', priority: 1.5 }, 'priority'],
+      [[1], 'body'],
+    ] as const) {
       const response = await client.post(`${API_PREFIX}/tasks`).json(payload)
 
       response.assertStatus(422)
       assertErrorEnvelope(response.body(), 422, 'POST')
+      assertValidationFields(response.body(), [field])
     }
   })
 
@@ -255,6 +290,22 @@ test.group('Tasks endpoints', (group) => {
     cleared.assertStatus(200)
     if (cleared.body().data.description !== null) {
       throw new Error('Expected description null to clear the value')
+    }
+  })
+
+  test('rejects a blank or null title on update', async ({ client }) => {
+    const created = await client
+      .post(`${API_PREFIX}/tasks`)
+      .json({ title: 'Keep' })
+    const id = created.body().data.id
+
+    for (const title of [' ', null]) {
+      const response = await client
+        .patch(`${API_PREFIX}/tasks/${id}`)
+        .json({ title })
+
+      response.assertStatus(422)
+      assertValidationFields(response.body(), ['title'])
     }
   })
 
@@ -289,6 +340,7 @@ test.group('Tasks endpoints', (group) => {
 
     response.assertStatus(422)
     assertErrorEnvelope(response.body(), 422, 'GET')
+    assertValidationFields(response.body(), ['priority'])
   })
 
   test('keeps task status and priority invariants in the database', async () => {

@@ -160,9 +160,13 @@ is the entry the bundled nginx appended). Production compose sets it to `1`.
 ### Errors and Outages
 
 Every error uses the error envelope: `422` for invalid input (including unknown
-fields), `400` for malformed JSON, `404` for unknown routes and task ids. Task
-`PATCH` leaves omitted fields unchanged and `"description": null` clears it.
-Unexpected errors answer a generic `500`; details go to the logs only.
+fields and query parameters), `400` for malformed JSON, `404` for unknown routes
+and task ids. A `422` has `error: "ValidationError"` and `errors`, a map from
+each field (or query parameter; a dotted path for nested fields; `body` when the
+body is not an object) to its messages. Task ids are UUID strings; anything that
+is not a UUID is a `404`. Task `PATCH` leaves omitted fields unchanged and
+`"description": null` clears it. Unexpected errors answer a generic `500`;
+details go to the logs only.
 
 When Redis is down, rate limiting is skipped (with a logged warning) and the API
 keeps working; `/health/ready` answers `503`. When PostgreSQL is down, readiness
