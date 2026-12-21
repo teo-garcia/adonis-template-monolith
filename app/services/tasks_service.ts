@@ -84,7 +84,7 @@ class TasksService {
     }
   }
 
-  async getOrFail(id: number) {
+  async getOrFail(id: string) {
     const task = await Task.find(id)
 
     if (!task) {
@@ -97,7 +97,7 @@ class TasksService {
     return task
   }
 
-  async update(id: number, payload: UpdateTaskPayload) {
+  async update(id: string, payload: UpdateTaskPayload) {
     logger.info({ id }, 'Updating task')
 
     const task = await this.getOrFail(id)
@@ -107,7 +107,7 @@ class TasksService {
     return task
   }
 
-  async delete(id: number) {
+  async delete(id: string) {
     logger.info({ id }, 'Deleting task')
 
     const task = await this.getOrFail(id)

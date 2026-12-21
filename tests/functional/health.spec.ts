@@ -75,6 +75,53 @@ test.group('Health endpoints', () => {
     response.assertTextIncludes('/openapi.json')
   })
 
+  test('documents the task contract the same way on every request', async ({
+    client,
+  }) => {
+    const first = (await client.get('/openapi.json')).body()
+    const second = (await client.get('/openapi.json')).body()
+
+    if (JSON.stringify(first) !== JSON.stringify(second)) {
+      throw new Error('Expected repeated OpenAPI requests to match')
+    }
+
+    const task = first.components.schemas.Task
+    const fields = [
+      'createdAt',
+      'description',
+      'id',
+      'priority',
+      'status',
+      'title',
+      'updatedAt',
+    ]
+    if (
+      JSON.stringify(Object.keys(task.properties).sort()) !==
+        JSON.stringify(fields) ||
+      JSON.stringify([...task.required].sort()) !== JSON.stringify(fields)
+    ) {
+      throw new Error('Expected Task to have exactly the seven required fields')
+    }
+    if (
+      task.properties.id.type !== 'string' ||
+      !task.properties.description.nullable
+    ) {
+      throw new Error('Expected a string id and a nullable description')
+    }
+
+    const failure =
+      first.paths['/api/v1/tasks'].post.responses['422'].content[
+        'application/json'
+      ].schema
+    const target = first.components.schemas[failure.$ref.split('/').pop()]
+    if (
+      target.properties.errors.additionalProperties.items.type !== 'string' ||
+      !target.required.includes('errors')
+    ) {
+      throw new Error('Expected 422 errors to map fields to string arrays')
+    }
+  })
+
   test('serves OpenAPI schema', async ({ client }) => {
     const response = await client.get('/openapi.json')
 

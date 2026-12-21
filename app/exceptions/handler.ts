@@ -26,6 +26,22 @@ const errorBody = (
   meta: requestIdMeta(ctx),
 })
 
+/**
+ * VineJS reports a list of failures; clients get a map from field to messages.
+ * Failures that name no field (a body that is not an object) go under `body`.
+ */
+const fieldErrors = (messages: unknown) => {
+  const errors: Record<string, string[]> = {}
+
+  for (const item of Array.isArray(messages) ? messages : []) {
+    const { field, message } = item as { field?: string; message?: string }
+    const key = field && field !== '*' ? field : 'body'
+    ;(errors[key] ??= []).push(String(message))
+  }
+
+  return errors
+}
+
 const httpStatus = (error: unknown) => {
   const status =
     typeof error === 'object' && error !== null && 'status' in error
@@ -54,7 +70,7 @@ export default class Handler extends ExceptionHandler {
             422,
             'Validation failed',
             'ValidationError',
-            error.messages
+            fieldErrors(error.messages)
           )
         )
     }

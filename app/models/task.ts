@@ -14,7 +14,7 @@ export default class Task extends BaseModel {
   static readonly table = 'tasks'
 
   @column({ isPrimary: true })
-  declare id: number
+  declare id: string
 
   @column()
   declare title: string
