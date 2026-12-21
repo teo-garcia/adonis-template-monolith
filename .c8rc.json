@@ -1,22 +1,8 @@
 {
   "all": true,
-  "src": ["app", "config", "start", "database"],
-  "include": [
-    "app/**/*.ts",
-    "config/**/*.ts",
-    "start/**/*.ts",
-    "database/**/*.ts"
-  ],
-  "exclude": [
-    "**/*.spec.ts",
-    "**/*.d.ts",
-    "tests/**",
-    "build/**",
-    "bin/**",
-    "commands/**",
-    "database/migrations/**",
-    "database/seeders/**"
-  ],
+  "src": ["app"],
+  "include": ["app/**/*.ts"],
+  "exclude": ["**/*.spec.ts", "**/*.d.ts"],
   "reporter": ["text", "lcov", "html"],
   "report-dir": "coverage"
 }

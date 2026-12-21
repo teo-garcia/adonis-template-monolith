@@ -76,6 +76,7 @@ Run `make help` to list the available shortcuts for the pnpm scripts.
 | `pnpm start:prod`      | Run the compiled production server     |
 | `pnpm test`            | Run all Japa suites                    |
 | `pnpm test:functional` | Run the functional API suite           |
+| `pnpm coverage`        | Run all suites; coverage of `app/`     |
 | `pnpm lint:es`         | Lint and fix with ESLint               |
 | `pnpm lint:ts`         | TypeScript type checking               |
 | `pnpm format`          | Format with Prettier                   |
