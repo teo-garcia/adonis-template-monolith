@@ -1,3 +1,6 @@
+import { mock } from 'node:test'
+
+import logger from '@adonisjs/core/services/logger'
 import limiter from '@adonisjs/limiter/services/main'
 import { test } from '@japa/runner'
 
@@ -50,7 +53,22 @@ test.group('Rate limiting', (group) => {
       await client.get(`${API_PREFIX}/tasks`)
     }
 
-    const response = await client.get(`${API_PREFIX}/tasks`)
+    const warn = mock.method(logger, 'warn', () => {})
+    const response = await client
+      .get(`${API_PREFIX}/tasks`)
+      .finally(() => warn.mock.restore())
+    const requests = warn.mock.calls.filter(
+      (call) => call.arguments[1] === 'request'
+    )
+    const fields = requests[0]?.arguments[0] as unknown as
+      Record<string, unknown> | undefined
+    if (
+      requests.length !== 1 ||
+      fields?.status !== 429 ||
+      fields.request_id !== response.header('x-request-id')
+    ) {
+      throw new Error('Expected one correlated 429 warning')
+    }
 
     response.assertStatus(429)
     response.assertHeader('x-ratelimit-remaining', '0')

@@ -11,8 +11,6 @@
 
 import 'reflect-metadata'
 
-import { shutdownTelemetry, startTelemetry } from '#start/telemetry'
-
 const APP_ROOT = new URL('../', import.meta.url)
 
 const IMPORTER = (filePath: string) => {
@@ -23,26 +21,30 @@ const IMPORTER = (filePath: string) => {
   return import(filePath)
 }
 
-await startTelemetry()
+try {
+  const { startTelemetry, shutdownTelemetry } = await import('#start/telemetry')
+  await startTelemetry()
 
-const { Ignitor, prettyPrintError } = await import('@adonisjs/core')
+  const { Ignitor } = await import('@adonisjs/core')
+  const { reportFailure } = await import('#services/logging')
 
-new Ignitor(APP_ROOT, { importer: IMPORTER })
-  .tap((app) => {
-    app.booting(async () => {
-      await import('#start/env')
-    })
+  await new Ignitor(APP_ROOT, { importer: IMPORTER })
+    .tap((app) => {
+      app.booting(async () => {
+        await import('#start/env')
+      })
 
-    app.listen('SIGTERM', () => {
-      void shutdownTelemetry().finally(() => app.terminate())
+      const shutdown = () => {
+        void shutdownTelemetry()
+          .finally(() => app.terminate())
+          .catch(() => reportFailure('shutdown'))
+      }
+      app.listen('SIGTERM', shutdown)
+      app.listenIf(app.managedByPm2, 'SIGINT', shutdown)
     })
-    app.listenIf(app.managedByPm2, 'SIGINT', () => {
-      void shutdownTelemetry().finally(() => app.terminate())
-    })
-  })
-  .httpServer()
-  .start()
-  .catch((error) => {
-    process.exitCode = 1
-    prettyPrintError(error)
-  })
+    .httpServer()
+    .start()
+} catch {
+  const { reportFailure } = await import('#services/logging')
+  reportFailure('startup')
+}

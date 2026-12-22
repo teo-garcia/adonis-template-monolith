@@ -15,6 +15,7 @@ server.errorHandler(() => import('#exceptions/handler'))
 
 server.use([
   () => import('#middleware/request_id_middleware'),
+  () => import('#middleware/logging_middleware'),
   () => import('#middleware/container_bindings_middleware'),
   () => import('#middleware/force_json_response_middleware'),
   () => import('@adonisjs/cors/cors_middleware'),
@@ -26,7 +27,6 @@ router.use([
   () => import('@adonisjs/core/bodyparser_middleware'),
   () => import('#middleware/response_envelope_middleware'),
   () => import('#middleware/telemetry_middleware'),
-  () => import('#middleware/logging_middleware'),
   () => import('#middleware/throttle_middleware'),
 ])
 

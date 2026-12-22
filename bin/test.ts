@@ -16,9 +16,10 @@ import 'reflect-metadata'
 import { existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
-import { Ignitor, prettyPrintError } from '@adonisjs/core'
+import { Ignitor } from '@adonisjs/core'
 import { configure, processCLIArgs, run } from '@japa/runner'
 
+import { reportFailure } from '#services/logging'
 import { requireTestDatabase } from '#tests/database_safety'
 
 const APP_ROOT = new URL('../', import.meta.url)
@@ -59,7 +60,4 @@ new Ignitor(APP_ROOT, { importer: IMPORTER })
     })
   })
   .run(() => run())
-  .catch((error) => {
-    process.exitCode = 1
-    prettyPrintError(error)
-  })
+  .catch(() => reportFailure('test'))

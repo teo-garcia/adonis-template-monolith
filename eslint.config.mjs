@@ -7,6 +7,11 @@ export default defineConfig([
   ...base,
   ...node,
   {
+    rules: {
+      'no-console': 'error',
+    },
+  },
+  {
     ignores: [
       '.adonisjs/**',
       'build/**',
