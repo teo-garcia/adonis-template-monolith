@@ -1,5 +1,4 @@
 import { Exception } from '@adonisjs/core/exceptions'
-import logger from '@adonisjs/core/services/logger'
 
 import Task, { type TaskStatus } from '#models/task'
 
@@ -40,8 +39,6 @@ export interface UpdateTaskPayload {
 
 class TasksService {
   async create(payload: CreateTaskPayload) {
-    logger.info({ title: payload.title }, 'Creating task')
-
     return Task.create({
       title: payload.title,
       description: payload.description ?? null,
@@ -54,8 +51,6 @@ class TasksService {
     filters: TaskFilters,
     pagination: PaginationOptions
   ): Promise<PaginatedTasks> {
-    logger.debug({ filters, pagination }, 'Listing tasks')
-
     const query = Task.query()
 
     if (filters.status) {
@@ -98,8 +93,6 @@ class TasksService {
   }
 
   async update(id: string, payload: UpdateTaskPayload) {
-    logger.info({ id }, 'Updating task')
-
     const task = await this.getOrFail(id)
     task.merge(payload)
     await task.save()
@@ -108,8 +101,6 @@ class TasksService {
   }
 
   async delete(id: string) {
-    logger.info({ id }, 'Deleting task')
-
     const task = await this.getOrFail(id)
     await task.delete()
   }

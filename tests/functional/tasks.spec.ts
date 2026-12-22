@@ -1,3 +1,6 @@
+import { mock } from 'node:test'
+
+import logger from '@adonisjs/core/services/logger'
 import testUtils from '@adonisjs/core/services/test_utils'
 import db from '@adonisjs/lucid/services/db'
 import { test } from '@japa/runner'
@@ -100,6 +103,34 @@ const assertSuccessEnvelope = (
 
 test.group('Tasks endpoints', (group) => {
   group.each.setup(() => testUtils.db().truncate())
+
+  test('logs the route and request id without the submitted task title', async ({
+    client,
+  }) => {
+    const info = mock.method(logger, 'info', () => {})
+    try {
+      const response = await client
+        .post(`${API_PREFIX}/tasks`)
+        .header('x-request-id', 'log-probe')
+        .json({ title: 'private-marker' })
+      response.assertStatus(201)
+      const calls = info.mock.calls.map((call) => call.arguments)
+      if (JSON.stringify(calls).includes('private-marker')) {
+        throw new Error('Task title appeared in the logs')
+      }
+      const events = calls.filter(([, message]) => message === 'request')
+      const fields = events[0]?.[0] as Record<string, unknown> | undefined
+      if (
+        events.length !== 1 ||
+        fields?.request_id !== 'log-probe' ||
+        fields?.route !== `${API_PREFIX}/tasks`
+      ) {
+        throw new Error('Expected one request event with route and request id')
+      }
+    } finally {
+      info.mock.restore()
+    }
+  })
 
   test('creates a task', async ({ client }) => {
     const response = await client.post(`${API_PREFIX}/tasks`).json({
