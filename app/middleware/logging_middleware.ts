@@ -17,7 +17,7 @@ export default class LoggingMiddleware {
         {
           duration_ms: Number(durationMs.toFixed(2)),
           method: ctx.request.method(),
-          path: ctx.request.url(),
+          route: ctx.route?.pattern ?? 'unmatched',
           request_id: ctx.request.id(),
           status: ctx.response.response.statusCode,
           ...(spanContext && {
