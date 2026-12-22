@@ -3,6 +3,8 @@ import { ExceptionHandler, HttpContext } from '@adonisjs/core/http'
 import app from '@adonisjs/core/services/app'
 import { errors as vineErrors } from '@vinejs/vine'
 
+import { requestLogs } from '#services/request_log'
+
 const requestIdMeta = (ctx: HttpContext) => {
   const requestId = ctx.request.id()
   return requestId ? { requestId } : undefined
@@ -58,7 +60,17 @@ export default class Handler extends ExceptionHandler {
 
   protected renderStatusPages = false
 
-  protected ignoreStatuses = [400, 401, 403, 404, 422]
+  // The response listener owns the only error log. The default reporter
+  // would also print the exception, which can contain SQL or client input.
+  async report(error: unknown, ctx: HttpContext) {
+    const state = requestLogs.get(ctx)
+    if (state) {
+      state.errorKind =
+        error instanceof Error && 'severity' in error && 'code' in error
+          ? 'database'
+          : 'application'
+    }
+  }
 
   async handle(error: unknown, ctx: HttpContext) {
     if (error instanceof vineErrors.E_VALIDATION_ERROR) {
@@ -79,7 +91,7 @@ export default class Handler extends ExceptionHandler {
 
     // Client errors (malformed JSON, oversized bodies, unknown routes, ...)
     // keep their own status and message. Everything else is an unexpected
-    // failure: the detail goes to the logs, never to the response.
+    // failure. Only its category reaches the log.
     if (status < 500 && error instanceof Error) {
       const code = error instanceof Exception ? error.code : undefined
       return ctx.response

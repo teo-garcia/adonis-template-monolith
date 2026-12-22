@@ -121,6 +121,11 @@ The development and production start commands register OpenTelemetry's ESM
 loader before loading the application. Use these commands (or the equivalent
 container entrypoint) so instrumentation can patch imported modules.
 
+With `LOG_LEVEL=info`, a `request` event records the selected `request_id`,
+method, route pattern, status, and numeric `duration_ms`. Production uses JSON.
+Unmatched URLs use `unmatched`. An unfinished connection records 499, which does
+not tell you whether a write committed. Check the task before retrying.
+
 | Endpoint            | Description                                   |
 | ------------------- | --------------------------------------------- |
 | `GET /health/live`  | Liveness probe                                |

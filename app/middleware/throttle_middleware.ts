@@ -46,7 +46,7 @@ export default class ThrottleMiddleware {
     } catch (error) {
       if (!(error instanceof limiterErrors.E_TOO_MANY_REQUESTS)) {
         // Redis is unreachable: fail open so the API keeps working.
-        ctx.logger.warn({ err: error }, 'Rate limiter unavailable')
+        ctx.logger.warn({ error_kind: 'redis' }, 'Rate limiter unavailable')
         return next()
       }
 

@@ -40,7 +40,8 @@ async function runTelemetry(
         await startTelemetry();
         const { trace } = await import('@opentelemetry/api');
         const span = trace.getTracer('env-regression').startSpan('env-regression');
-        console.log(JSON.stringify({ recording: span.isRecording() }));
+        const { Logger } = await import('@adonisjs/core/logger');
+        new Logger({ enabled: true }).info({ recording: span.isRecording() }, 'telemetry.probe');
         span.end();
         const { createRequire } = await import('node:module');
         const http = createRequire(import.meta.url)('node:http');

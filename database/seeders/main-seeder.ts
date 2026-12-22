@@ -25,7 +25,12 @@ const seedTasks = [
 
 export default class MainSeeder extends BaseSeeder {
   async run() {
-    await Task.query().delete()
-    await Task.createMany(seedTasks)
+    try {
+      await Task.query().delete()
+      await Task.createMany(seedTasks)
+    } catch {
+      // Lucid writes the seed exception message to the command output.
+      throw new Error('Task seeding failed')
+    }
   }
 }

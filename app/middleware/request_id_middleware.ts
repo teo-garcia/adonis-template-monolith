@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 
 import type { HttpContext } from '@adonisjs/core/http'
+import logger from '@adonisjs/core/services/logger'
 import type { NextFn } from '@adonisjs/core/types/http'
 
 const VALID_REQUEST_ID = /^[\w.-]{1,128}$/
@@ -15,6 +16,8 @@ export default class RequestIdMiddleware {
 
     if (typeof incoming !== 'string' || !VALID_REQUEST_ID.test(incoming)) {
       ctx.request.headers()['x-request-id'] = randomUUID()
+      // Adonis creates the child logger before validating the incoming ID.
+      ctx.logger = logger.child({ request_id: ctx.request.id() })
     }
 
     ctx.response.safeHeader('x-request-id', ctx.request.id() ?? '')

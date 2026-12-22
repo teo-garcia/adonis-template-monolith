@@ -10,7 +10,9 @@
 
 import 'reflect-metadata'
 
-import { Ignitor, prettyPrintError } from '@adonisjs/core'
+import { Ignitor } from '@adonisjs/core'
+
+import { reportFailure } from '#services/logging'
 
 const APP_ROOT = new URL('../', import.meta.url)
 
@@ -32,8 +34,10 @@ new Ignitor(APP_ROOT, { importer: IMPORTER })
     app.listenIf(app.managedByPm2, 'SIGINT', () => app.terminate())
   })
   .ace()
-  .handle(process.argv.splice(2))
-  .catch((error) => {
-    process.exitCode = 1
-    prettyPrintError(error)
+  .configure(async (app) => {
+    // Ace handles boot errors internally before the outer rejection handler.
+    const kernel = await app.container.make('ace')
+    kernel.errorHandler = { render: async () => reportFailure('command') }
   })
+  .handle(process.argv.splice(2))
+  .catch(() => reportFailure('command'))
